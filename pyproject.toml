@@ -34,6 +34,7 @@ Homepage = "https://github.com/emkay-voice/ovos-media-provider-peer"
 Issues = "https://github.com/emkay-voice/ovos-media-provider-peer/issues"
 Contract = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/docs/LENDING.md"
 Emkay = "https://github.com/emkay-voice/emkay"
+Icon = "https://raw.githubusercontent.com/emkay-voice/ovos-media-provider-peer/main/icon.png"
 
 [project.entry-points."opm.media.provider"]
 peer = "ovos_media_provider_peer:PeerMediaProvider"
