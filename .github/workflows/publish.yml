@@ -25,6 +25,7 @@ jobs:
       - name: Tests
         run: |
           pip install -q --pre "ovos-PHAL-plugin-media-lender @ git+https://github.com/emkay-voice/ovos-PHAL-plugin-media-lender"
+          pip install -q --pre "ovos-PHAL-plugin-media-output @ git+https://github.com/emkay-voice/ovos-PHAL-plugin-media-output"
           pip install -q --pre -e ".[test]"
           pytest -q tests
       - name: Build

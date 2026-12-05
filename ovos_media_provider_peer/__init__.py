@@ -11,6 +11,11 @@ browser can play (a file on the house's NAS, a radio stream, YouTube).
 Nothing borrowed, or the lender away: ``[]`` at once, as a provider does that
 can't serve a query - peers is asked what is borrowed (``ovos.peers.get``),
 and that is kept half a minute.
+
+While the house's speakers are borrowed too (``ovos.media.output``), "play Kim
+Larsen in the living room" searches the house for "Kim Larsen" and the
+results play on the house's speaker in that room, not here (speakers.py,
+backend.py).
 """
 from __future__ import annotations
 
@@ -23,11 +28,14 @@ from ovos_plugin_manager.templates.media_provider import MediaProvider
 from ovos_utils.log import LOG
 
 from .compat import providers_are_media_skills
+from .rooms import split_room
+from .speakers import NS as SPEAKERS, HouseRoomExtractor, make_uri
 
 NAME = "peer"
 NS = "ovos.media"
 SEARCH_SECONDS = 5.0            # the lender's own answer comes within 4 (LENDING.md 3.1)
 BORROWED_SECONDS = 30.0
+ROOMS_SECONDS = 60.0
 
 _bus = None
 _bus_lock = threading.Lock()
@@ -68,7 +76,10 @@ class PeerMediaProvider(MediaProvider):
         providers_are_media_skills()     # until OCP has its fix (compat.py)
         self.timeout = float(self.config.get("timeout", SEARCH_SECONDS))
         self._lender: Optional[str] = None
+        self._speakers: Optional[str] = None
         self._asked_at = 0.0
+        self._rooms: list = []
+        self._rooms_at = 0.0
 
     def lender(self, bus) -> Optional[str]:
         """Who this device borrows ovos.media from now (peers' answer, kept half a minute)."""
@@ -79,8 +90,25 @@ class PeerMediaProvider(MediaProvider):
             reply = bus.wait_for_response(Message("ovos.peers.get", {}), "ovos.peers.get.response", 1.0)
         except Exception:  # noqa: BLE001
             reply = None
-        self._lender = ((reply.data or {}).get("borrowing") or {}).get(NS) if reply else None
+        borrowing = ((reply.data or {}).get("borrowing") or {}) if reply else {}
+        self._lender = borrowing.get(NS)
+        self._speakers = borrowing.get(SPEAKERS)
         return self._lender
+
+    def rooms(self, bus) -> list:
+        """The rooms of the house's speakers, while they are borrowed (kept a minute)."""
+        if not self._speakers:
+            return []
+        if time.monotonic() - self._rooms_at < ROOMS_SECONDS:
+            return self._rooms
+        self._rooms_at = time.monotonic()
+        try:
+            reply = bus.wait_for_response(Message(f"{SPEAKERS}.get", {}), f"{SPEAKERS}.get.response", 3.0)
+        except Exception:  # noqa: BLE001
+            reply = None
+        lent = reply is not None and ((reply.context or {}).get("peers") or {}).get("from")
+        self._rooms = [r for r in (reply.data or {}).get("rooms") or [] if isinstance(r, str)] if lent else []
+        return self._rooms
 
     def search(self, signals, lang: str = "en-us", *,
                supported_playback_types: Optional[Set[str]] = None,
@@ -90,6 +118,14 @@ class PeerMediaProvider(MediaProvider):
         bus = get_bus()
         if bus is None or not self.lender(bus):
             return []
+        room = None
+        rooms = self.rooms(bus) if (signals.title or "").strip() else []
+        if rooms:
+            query, room = split_room(signals.title, lang, rooms)
+            if room and query:
+                signals = signals.model_copy(update={"title": query})
+            else:
+                room = None
         data = {"signals": signals.model_dump(mode="json", exclude_none=True), "lang": lang}
         if supported_playback_types:
             data["supported_playback_types"] = sorted(str(t) for t in supported_playback_types)
@@ -114,10 +150,10 @@ class PeerMediaProvider(MediaProvider):
                 self._asked_at = time.monotonic()        # away: don't ask again for half a minute
                 self._lender = None
             return []
-        return self._releases(reply.data.get("results") or [], lender)
+        return self._releases(reply.data.get("results") or [], lender, room)
 
     @staticmethod
-    def _releases(results: list, lender: str) -> list:
+    def _releases(results: list, lender: str, room: Optional[str] = None) -> list:
         from mediavocab import Release
         out = []
         for item in results:
@@ -127,5 +163,12 @@ class PeerMediaProvider(MediaProvider):
                 LOG.debug(f"media peer: a result left out: {e}")
                 continue
             r.extra["lent_by"] = lender
+            if room:
+                r.extra["room"] = room
+                artist = r.work.extra.get("artist") if isinstance(r.work.extra, dict) else ""
+                r.uri = make_uri(room, r.uri or "", r.work.title or "", str(artist or ""), r.image or "")
             out.append(r)
         return out
+
+
+__all__ = ["PeerMediaProvider", "HouseRoomExtractor", "attach", "get_bus"]

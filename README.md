@@ -22,6 +22,20 @@ pip install ovos-media-provider-peer
 - Only a lender's answer counts: a device that lends its own media answers
   `ovos.media.search` too, and its providers are OCP's already.
 
+## On the house's speakers
+
+"Spil Kim Larsen i stuen": while the house's speakers are borrowed too
+(`ovos.media.output`, the house's
+[ovos-PHAL-plugin-media-output](https://github.com/emkay-voice/ovos-PHAL-plugin-media-output)),
+a room of the house's said at the end is cut from the search, and the results
+play on the house's speaker in that room instead of here. Rooms are matched
+as said: "stuen" is "Stue".
+
+Such a result's uri is `house-room////:…` (where and what). The package's
+ovos-audio backend for it asks the house to play the address in the room,
+and pause, resume and stop it there; the speaker fetches the music from the
+house itself. Installing the package is enough.
+
 The contract is peers' [docs/LENDING.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/docs/LENDING.md),
 part 3.
 
