@@ -1,6 +1,8 @@
 """'Play it in the living room': the house's music on the house's speakers,
 through peers' own exchange, with the house's ovos-PHAL-plugin-media-lender and
 ovos-PHAL-plugin-media-output answering."""
+import time
+
 import pytest
 from mediavocab import MediaType, Release, Signals, Work
 from ovos_utils.fakebus import FakeBus
@@ -62,6 +64,10 @@ def house(tmp_path):
     a, b = loopback("tab", "pi")
     pi.add_link(b)
     tab.add_link(a)
+    for _ in range(50):                  # both offers borrowed before anything is asked
+        if {"ovos.media", "ovos.media.output"} <= set(tab.status().get("borrowing") or {}):
+            break
+        time.sleep(0.1)
     peer.attach(tab_bus)
 
     class H:
