@@ -1,0 +1,131 @@
+"""ovos-media-provider-peer: the house's media as this device's own results.
+
+A MediaProvider (``opm.media.provider`` "peer") that, while this device
+borrows ``ovos.media`` from another one with ovos-PHAL-plugin-peers (the
+house, with ovos-PHAL-plugin-media-lender), searches by asking
+``ovos.media.search`` - and returns the lender's releases as its own. OCP picks
+among them and its other providers' results as usual, and plays the one it
+picks itself: each release's uri is an address of the lender's that a
+browser can play (a file on the house's NAS, a radio stream, YouTube).
+
+Nothing borrowed, or the lender away: ``[]`` at once, as a provider does that
+can't serve a query - peers is asked what is borrowed (``ovos.peers.get``),
+and that is kept half a minute.
+"""
+from __future__ import annotations
+
+import threading
+import time
+from typing import ClassVar, List, Optional, Set
+
+from ovos_bus_client.message import Message
+from ovos_plugin_manager.templates.media_provider import MediaProvider
+from ovos_utils.log import LOG
+
+from .compat import providers_are_media_skills
+
+NAME = "peer"
+NS = "ovos.media"
+SEARCH_SECONDS = 5.0            # the lender's own answer comes within 4 (LENDING.md 3.1)
+BORROWED_SECONDS = 30.0
+
+_bus = None
+_bus_lock = threading.Lock()
+
+
+def attach(bus) -> None:
+    """The bus to use in this process (a test, or a host that has one at hand)."""
+    global _bus
+    _bus = bus
+
+
+def get_bus():
+    """The bus attached here, or a client of this OVOS's messagebus (the
+    provider runs inside ovos-core's OCP pipeline, which keeps no bus for it)."""
+    global _bus
+    with _bus_lock:
+        if _bus is None:
+            try:
+                from ovos_bus_client import MessageBusClient
+                bus = MessageBusClient()
+                bus.run_in_thread()
+                if not bus.connected_event.wait(10):
+                    LOG.warning("media peer: no messagebus")
+                _bus = bus
+            except Exception as e:  # noqa: BLE001 - no bus: nothing to ask
+                LOG.warning(f"media peer: no messagebus: {e}")
+                return None
+        return _bus
+
+
+class PeerMediaProvider(MediaProvider):
+    """The lender's media search, as this device's."""
+
+    name: ClassVar[str] = NAME
+
+    def __init__(self, config: Optional[dict] = None):
+        super().__init__(config)
+        providers_are_media_skills()     # until OCP has its fix (compat.py)
+        self.timeout = float(self.config.get("timeout", SEARCH_SECONDS))
+        self._lender: Optional[str] = None
+        self._asked_at = 0.0
+
+    def lender(self, bus) -> Optional[str]:
+        """Who this device borrows ovos.media from now (peers' answer, kept half a minute)."""
+        if time.monotonic() - self._asked_at < BORROWED_SECONDS:
+            return self._lender
+        self._asked_at = time.monotonic()
+        try:
+            reply = bus.wait_for_response(Message("ovos.peers.get", {}), "ovos.peers.get.response", 1.0)
+        except Exception:  # noqa: BLE001
+            reply = None
+        self._lender = ((reply.data or {}).get("borrowing") or {}).get(NS) if reply else None
+        return self._lender
+
+    def search(self, signals, lang: str = "en-us", *,
+               supported_playback_types: Optional[Set[str]] = None,
+               blocked_genres: Optional[Set[str]] = None,
+               region: Optional[str] = None,
+               session_id: Optional[str] = None) -> List:
+        bus = get_bus()
+        if bus is None or not self.lender(bus):
+            return []
+        data = {"signals": signals.model_dump(mode="json", exclude_none=True), "lang": lang}
+        if supported_playback_types:
+            data["supported_playback_types"] = sorted(str(t) for t in supported_playback_types)
+        if blocked_genres:
+            data["blocked_genres"] = sorted(blocked_genres)
+        if region:
+            data["region"] = region
+        context = {"session": {"session_id": session_id}} if session_id else {}
+        try:
+            reply = bus.wait_for_response(Message(f"{NS}.search", data, context), f"{NS}.search.response",
+                                          self.timeout)
+        except Exception as e:  # noqa: BLE001
+            LOG.debug(f"media peer: {e}")
+            reply = None
+        if reply is None:
+            return []
+        lender = ((reply.context or {}).get("peers") or {}).get("from")
+        if not lender:
+            return []          # answered here, not by a lender: this device's own providers are asked anyway
+        if (reply.data or {}).get("ok") is False:
+            if ((reply.data.get("error") or {}).get("code")) in ("peer_unavailable", "peer_timeout"):
+                self._asked_at = time.monotonic()        # away: don't ask again for half a minute
+                self._lender = None
+            return []
+        return self._releases(reply.data.get("results") or [], lender)
+
+    @staticmethod
+    def _releases(results: list, lender: str) -> list:
+        from mediavocab import Release
+        out = []
+        for item in results:
+            try:
+                r = Release.model_validate(item)
+            except Exception as e:  # noqa: BLE001 - one bad result doesn't spoil the rest
+                LOG.debug(f"media peer: a result left out: {e}")
+                continue
+            r.extra["lent_by"] = lender
+            out.append(r)
+        return out
