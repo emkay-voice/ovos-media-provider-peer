@@ -36,6 +36,7 @@ NS = "ovos.media"
 SEARCH_SECONDS = 5.0            # the lender's own answer comes within 4 (LENDING.md 3.1)
 BORROWED_SECONDS = 30.0
 ROOMS_SECONDS = 60.0
+RETRY_SECONDS = 5.0
 
 _bus = None
 _bus_lock = threading.Lock()
@@ -107,7 +108,12 @@ class PeerMediaProvider(MediaProvider):
         except Exception:  # noqa: BLE001
             reply = None
         lent = reply is not None and ((reply.context or {}).get("peers") or {}).get("from")
-        self._rooms = [r for r in (reply.data or {}).get("rooms") or [] if isinstance(r, str)] if lent else []
+        if not lent or (reply.data or {}).get("ok") is False:
+            # no answer, or the house said no (not ready yet, away): ask again soon
+            self._rooms_at = time.monotonic() - ROOMS_SECONDS + RETRY_SECONDS
+            self._rooms = []
+            return self._rooms
+        self._rooms = [r for r in (reply.data or {}).get("rooms") or [] if isinstance(r, str)]
         return self._rooms
 
     def search(self, signals, lang: str = "en-us", *,

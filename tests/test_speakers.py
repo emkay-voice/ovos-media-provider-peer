@@ -5,6 +5,7 @@ import time
 
 import pytest
 from mediavocab import MediaType, Release, Signals, Work
+from ovos_bus_client.message import Message
 from ovos_utils.fakebus import FakeBus
 
 import ovos_media_provider_peer as peer
@@ -64,8 +65,9 @@ def house(tmp_path):
     a, b = loopback("tab", "pi")
     pi.add_link(b)
     tab.add_link(a)
-    for _ in range(50):                  # both offers borrowed before anything is asked
-        if {"ovos.media", "ovos.media.output"} <= set(tab.status().get("borrowing") or {}):
+    for _ in range(50):                  # the house answers for its speakers before anything is asked
+        reply = tab_bus.wait_for_response(Message("ovos.media.output.get"), "ovos.media.output.get.response", 1)
+        if reply is not None and reply.data.get("ok") and reply.data.get("rooms"):
             break
         time.sleep(0.1)
     peer.attach(tab_bus)
