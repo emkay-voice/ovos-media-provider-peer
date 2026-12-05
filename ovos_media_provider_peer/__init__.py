@@ -78,9 +78,9 @@ class PeerMediaProvider(MediaProvider):
         self.timeout = float(self.config.get("timeout", SEARCH_SECONDS))
         self._lender: Optional[str] = None
         self._speakers: Optional[str] = None
-        self._asked_at = 0.0
+        self._asked_at = float("-inf")   # never: time.monotonic() may be small just after boot
         self._rooms: list = []
-        self._rooms_at = 0.0
+        self._rooms_at = float("-inf")
 
     def lender(self, bus) -> Optional[str]:
         """Who this device borrows ovos.media from now (peers' answer, kept half a minute)."""
