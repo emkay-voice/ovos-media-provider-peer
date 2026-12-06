@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-media-provider-peer"
-version = "0.1.0"
+version = "0.1.1"
 description = "OpenVoiceOS media provider: the house's media - its NAS, radio, YouTube, SoundCloud - as this device's own results, borrowed with peers and played here, or on the house's speaker in the room said"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -22,7 +22,7 @@ dependencies = [
     "ovos-plugin-manager>=2.8.0a1",
     "ovos-bus-client>=0.0.8",
     "ovos-utils>=0.0.38",
-    "mediavocab>=2.0.0a1",
+    "mediavocab>=1.3.0a3,<3",   # OCP 1.5 still needs <2: the two must fit side by side
 ]
 
 [project.optional-dependencies]
