@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ovos-media-provider-peer"
-version = "0.1.1"
+version = "0.2.0"
 description = "OpenVoiceOS media provider: the house's media - its NAS, radio, YouTube, SoundCloud - as this device's own results, borrowed with peers and played here, or on the house's speaker in the room said"
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -45,6 +45,9 @@ ovos-ocp-house-room-plugin = "ovos_media_provider_peer:HouseRoomExtractor"
 
 [project.entry-points."mycroft.plugin.audioservice"]
 ovos_audio_house_room = "ovos_media_provider_peer.backend"
+
+[project.entry-points."opm.media.audio"]
+ovos-media-audio-plugin-house-room = "ovos_media_provider_peer.media:HouseRoomMediaBackend"
 
 [tool.setuptools]
 packages = ["ovos_media_provider_peer"]

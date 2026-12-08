@@ -132,3 +132,49 @@ def test_a_room_the_house_has_not(house):
     got = PeerMediaProvider().search(Signals(title="susan himmelblå i garagen"), "da-dk")
     assert house.nas.asked[0][0].title == "susan himmelblå i garagen"
     assert all(read_uri(r.uri) is None for r in got)
+
+
+def test_the_ovos_media_player_in_the_room_said(house):
+    media = pytest.importorskip("ovos_plugin_manager.templates.media")
+    if not hasattr(media, "PlaybackEvent"):
+        pytest.skip("needs ovos-plugin-manager 3")
+    from ovos_media_provider_peer.media import HouseRoomMediaBackend
+    PlaybackEvent = media.PlaybackEvent
+
+    got = PeerMediaProvider().search(Signals(title="susan himmelblå i stuen"), "da-dk")
+    parts = read_uri(got[0].uri)
+    backend = HouseRoomMediaBackend({}, house.tab_bus)        # as ovos-media makes it
+    events = []
+    backend.bind_event_reporter(lambda event, **data: events.append((event, data)))
+    uri = played_uri(got[0].uri)
+    assert uri.split(":")[0] in backend.supported_uris()
+    assert backend.get_track_length() is None
+    assert backend.load_track(uri) and not backend.load_track("https://example.com/x.mp3")
+    backend.play()
+    kind, oid, played, meta = house.speaker.calls[-1]
+    assert (kind, oid, played, meta["title"]) == ("play", "c1", parts["uri"], "Susan Himmelblå")
+    assert events == [(PlaybackEvent.TRACK_START, {"uri": uri})]
+    assert backend.track_info()["title"] == "Susan Himmelblå"
+    backend.pause()
+    assert house.speaker.state_now == "paused"
+    backend.resume()
+    assert backend.stop() is True
+    assert house.speaker.calls[-1] == ("stop", "c1")
+    assert events[-1] == (PlaybackEvent.STOPPED, {"uri": uri})
+    assert backend.stop() is False
+
+
+def test_the_ovos_media_player_without_a_house(monkeypatch):
+    media = pytest.importorskip("ovos_plugin_manager.templates.media")
+    if not hasattr(media, "PlaybackEvent"):
+        pytest.skip("needs ovos-plugin-manager 3")
+    from ovos_media_provider_peer import media as player
+    monkeypatch.setattr(player, "PLAY_SECONDS", 0.2)
+    backend = player.HouseRoomMediaBackend({}, FakeBus())
+    events = []
+    backend.bind_event_reporter(lambda event, **data: events.append((event, data)))
+    uri = make_uri("Stue", "https://house/media/abc.mp3")
+    backend.load_track(uri)
+    backend.play()
+    assert events[-1][0] == media.PlaybackEvent.ERROR and events[-1][1]["uri"] == uri
+    assert backend.stop() is False
