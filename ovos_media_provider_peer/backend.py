@@ -21,6 +21,19 @@ PLAY_SECONDS = 15        # the house's answer: its speaker may take a while to w
 CONTROL_SECONDS = 8
 
 
+def ask(bus, kind: str, data: dict, timeout: float = CONTROL_SECONDS) -> dict:
+    """Ask the house's ovos-PHAL-plugin-media-output, and wait for its answer."""
+    msg = Message(f"{NS}.{kind}", data, {"source": BACKEND})
+    try:
+        reply = bus.wait_for_response(msg, f"{NS}.{kind}.response", timeout=timeout)
+    except Exception as e:  # noqa: BLE001
+        LOG.debug(f"house-room: {kind}: {e}")
+        reply = None
+    if reply is None:
+        return {"ok": False, "error": {"code": "no_answer"}}
+    return reply.data or {}
+
+
 class HouseRoomBackend(RemoteAudioBackend):
     def __init__(self, config=None, bus=None, name=BACKEND):
         super().__init__(config or {}, bus, name)
@@ -30,15 +43,7 @@ class HouseRoomBackend(RemoteAudioBackend):
         return [URI_PREFIX.rstrip(":"), SEI + "//", SEI]
 
     def _ask(self, kind: str, data: dict, timeout: float = CONTROL_SECONDS) -> dict:
-        msg = Message(f"{NS}.{kind}", data, {"source": BACKEND})
-        try:
-            reply = self.bus.wait_for_response(msg, f"{NS}.{kind}.response", timeout=timeout)
-        except Exception as e:  # noqa: BLE001
-            LOG.debug(f"house-room: {kind}: {e}")
-            reply = None
-        if reply is None:
-            return {"ok": False, "error": {"code": "no_answer"}}
-        return reply.data or {}
+        return ask(self.bus, kind, data, timeout)
 
     def play(self, repeat=False):
         parts = read_uri(self._now_playing)

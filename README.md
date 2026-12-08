@@ -34,7 +34,15 @@ as said: "stuen" is "Stue".
 Such a result's uri is `house-room////:…` (where and what). The package's
 ovos-audio backend for it asks the house to play the address in the room,
 and pause, resume and stop it there; the speaker fetches the music from the
-house itself. Installing the package is enough.
+house itself. With ovos-audio, installing the package is enough.
+
+With ovos-media (ovos-plugin-manager 3) the same player is
+`ovos-media-audio-plugin-house-room`. ovos-media does not load a remote player
+by itself, so it needs an entry in `media`:
+
+```json
+"audio_players": {"house-room": {"module": "ovos-media-audio-plugin-house-room"}}
+```
 
 The contract is peers' [docs/LENDING.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/docs/LENDING.md),
 part 3.
