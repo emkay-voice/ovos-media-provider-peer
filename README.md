@@ -1,4 +1,4 @@
-# <img src='icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-media-provider-peer
+# <img src='https://raw.githubusercontent.com/emkay-voice/ovos-media-provider-peer/main/icon.png' card_color='#000000' width='50' height='50' style='vertical-align:bottom'/> ovos-media-provider-peer
 
 The house's media as this device's own results. "Spil Kim Larsen" said to a
 tablet: OCP asks its providers as always – and this one asks the house, which
