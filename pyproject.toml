@@ -32,7 +32,7 @@ test = ["pytest", "ovos-PHAL-plugin-peers>=0.1.0", "ovos-PHAL-plugin-media-lende
 [project.urls]
 Homepage = "https://github.com/emkay-voice/ovos-media-provider-peer"
 Issues = "https://github.com/emkay-voice/ovos-media-provider-peer/issues"
-Contract = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/docs/LENDING.md"
+Contract = "https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/main/docs/LENDING.md"
 Emkay = "https://github.com/emkay-voice/emkay"
 Icon = "https://raw.githubusercontent.com/emkay-voice/ovos-media-provider-peer/main/icon.png"
 

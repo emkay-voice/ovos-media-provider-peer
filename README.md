@@ -44,7 +44,7 @@ by itself, so it needs an entry in `media`:
 "audio_players": {"house-room": {"module": "ovos-media-audio-plugin-house-room"}}
 ```
 
-The contract is peers' [docs/LENDING.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/dev/docs/LENDING.md),
+The contract is peers' [docs/LENDING.md](https://github.com/emkay-voice/ovos-PHAL-plugin-peers/blob/main/docs/LENDING.md),
 part 3.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay), meant for any
