@@ -1,0 +1,21 @@
+# The bus messages this repo sends and hears – read by the Emkay technical manual
+# (emkay.ai/technical-manual), format: github.com/emkay-voice/design/blob/main/guide/bus.md
+
+emits:
+  ovos.media.output.{kind}:
+    when: ask the house's ovos-PHAL-plugin-media-output, and wait for its answer
+  ovos.media.search:
+    when: asks the house's media (lent by peers) for what to play
+  ovos.media.{kind}:
+    when: ask the house's ovos-PHAL-plugin-media-output, and wait for its answer
+  ovos.peers.get:
+    when: who this device borrows ovos.media from now (peers' answer, kept half a minute)
+listens:
+  ovos.media.output.{kind}.response:
+    does: the answer to ovos.media.output.{kind}, which it asked
+  ovos.media.search.response:
+    does: the answer to ovos.media.search, which it asked
+  ovos.media.{kind}.response:
+    does: the answer to ovos.media.{kind}, which it asked
+  ovos.peers.get.response:
+    does: 'the answer: the devices peers knows, and what they offer'
