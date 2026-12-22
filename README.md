@@ -19,8 +19,19 @@ pip install ovos-media-provider-peer
 - Nothing borrowed, or the house away: `[]` at once. Peers is asked what is
   borrowed (`ovos.peers.get`), and that is kept half a minute, so a search
   never waits for a house that isn't there.
-- Only a lender's answer counts: a device that lends its own media answers
+- Only a lender's answer counts (but see below): a device that lends its own media answers
   `ovos.media.search` too, and its providers are OCP's already.
+
+## In the house itself
+
+An OVOS that thinks for others – satellites of HiveMind – has its lender on its
+own bus, and borrows nothing. This setting makes it ask that lender all the
+same, so its satellites find the music it lends (as
+[Emkay Home](https://github.com/emkay-voice/emkay-home) does):
+
+```json
+"media_providers": {"peer": {"here": true}}
+```
 
 ## On the house's speakers
 
