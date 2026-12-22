@@ -16,6 +16,10 @@ While the house's speakers are borrowed too (``ovos.media.output``), "play Kim
 Larsen in the living room" searches the house for "Kim Larsen" and the
 results play on the house's speaker in that room, not here (speakers.py,
 backend.py).
+
+In the house itself the lender is on this very bus, and nothing is borrowed.
+With ``"here": true`` in this provider's settings it is asked all the same, so
+an OVOS that thinks for others (HiveMind satellites) finds the music it lends.
 """
 from __future__ import annotations
 
@@ -76,6 +80,7 @@ class PeerMediaProvider(MediaProvider):
         super().__init__(config)
         providers_are_media_skills()     # until OCP has its fix (compat.py)
         self.timeout = float(self.config.get("timeout", SEARCH_SECONDS))
+        self.here = self.config.get("here") is True   # the lender is on this bus: the house itself
         self._lender: Optional[str] = None
         self._speakers: Optional[str] = None
         self._asked_at = float("-inf")   # never: time.monotonic() may be small just after boot
@@ -122,10 +127,10 @@ class PeerMediaProvider(MediaProvider):
                region: Optional[str] = None,
                session_id: Optional[str] = None) -> List:
         bus = get_bus()
-        if bus is None or not self.lender(bus):
+        if bus is None or not (self.here or self.lender(bus)):
             return []
         room = None
-        rooms = self.rooms(bus) if (signals.title or "").strip() else []
+        rooms = self.rooms(bus) if (signals.title or "").strip() and not self.here else []
         if rooms:
             query, room = split_room(signals.title, lang, rooms)
             if room and query:
@@ -149,7 +154,7 @@ class PeerMediaProvider(MediaProvider):
         if reply is None:
             return []
         lender = ((reply.context or {}).get("peers") or {}).get("from")
-        if not lender:
+        if not lender and not self.here:
             return []          # answered here, not by a lender: this device's own providers are asked anyway
         if (reply.data or {}).get("ok") is False:
             if ((reply.data.get("error") or {}).get("code")) in ("peer_unavailable", "peer_timeout"):
@@ -159,7 +164,7 @@ class PeerMediaProvider(MediaProvider):
         return self._releases(reply.data.get("results") or [], lender, room)
 
     @staticmethod
-    def _releases(results: list, lender: str, room: Optional[str] = None) -> list:
+    def _releases(results: list, lender: Optional[str], room: Optional[str] = None) -> list:
         from mediavocab import Release
         out = []
         for item in results:
@@ -168,7 +173,8 @@ class PeerMediaProvider(MediaProvider):
             except Exception as e:  # noqa: BLE001 - one bad result doesn't spoil the rest
                 LOG.debug(f"media peer: a result left out: {e}")
                 continue
-            r.extra["lent_by"] = lender
+            if lender:
+                r.extra["lent_by"] = lender
             if room:
                 r.extra["room"] = room
                 artist = r.work.extra.get("artist") if isinstance(r.work.extra, dict) else ""

@@ -102,3 +102,17 @@ def test_an_answer_from_this_device_is_not_a_lenders(house):
     p._lender, p._asked_at = "pi", time.monotonic()          # as if borrowed
     house.tab.borrowed = {}                                  # but peers doesn't forward
     assert p.search(Signals(title="here")) == []
+
+
+def test_the_house_itself_asks_its_lender_on_its_own_bus(house):
+    """The house's OVOS thinks for its satellites: the lender is on this bus, nothing is borrowed."""
+    peer.attach(house.house_bus)
+    assert PeerMediaProvider().search(Signals(title="susan himmelblå"), "da-dk") == []
+    got = PeerMediaProvider({"here": True}).search(Signals(title="susan himmelblå"), "da-dk")
+    assert [r.work.title for r in got] == ["Susan Himmelblå"]
+    assert "lent_by" not in got[0].extra and got[0].uri.startswith("http")
+
+
+def test_here_without_a_lender_finds_nothing(house):
+    peer.attach(FakeBus())
+    assert PeerMediaProvider({"here": True, "timeout": 0.2}).search(Signals(title="susan"), "da-dk") == []
