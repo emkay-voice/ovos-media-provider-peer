@@ -116,3 +116,25 @@ def test_the_house_itself_asks_its_lender_on_its_own_bus(house):
 def test_here_without_a_lender_finds_nothing(house):
     peer.attach(FakeBus())
     assert PeerMediaProvider({"here": True, "timeout": 0.2}).search(Signals(title="susan"), "da-dk") == []
+
+
+def test_two_searches_at_once_get_their_own_answers(monkeypatch):
+    """The answers have the same type, and the first to come is not both's."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from mediavocab import MediaType, Signals
+    from ovos_utils.fakebus import FakeBus
+    import ovos_media_provider_peer as peer
+    bus, both = FakeBus(), threading.Barrier(2)
+
+    def lender(message):
+        title = message.data["signals"]["title"]
+        both.wait(5)            # both have asked before either is answered
+        bus.emit(message.response({"ok": True, "results": [
+            {"work": {"title": f"{title} - Song", "media_type": "music"}, "uri": f"https://h/{title}"}]}))
+    bus.on("ovos.media.search", lender)
+    monkeypatch.setattr(peer, "get_bus", lambda: bus)
+    p = peer.PeerMediaProvider({"here": True})
+    with ThreadPoolExecutor(2) as pool:
+        got = list(pool.map(lambda t: p.search(Signals(title=t, medium=MediaType.MUSIC, role="query"), "da-dk"), ["Queen", "Abba"]))
+    assert [[r.work.title for r in found] for found in got] == [["Queen - Song"], ["Abba - Song"]]

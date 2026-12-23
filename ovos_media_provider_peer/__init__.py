@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import threading
 import time
+import uuid
 from typing import ClassVar, List, Optional, Set
 
 from ovos_bus_client.message import Message
@@ -36,6 +37,8 @@ from .rooms import split_room
 from .speakers import NS as SPEAKERS, HouseRoomExtractor, make_uri
 
 NAME = "peer"
+#: in a search's context: which question an answer belongs to
+ASKED = "media_peer_asked"
 NS = "ovos.media"
 SEARCH_SECONDS = 5.0            # the lender's own answer comes within 4 (LENDING.md 3.1)
 BORROWED_SECONDS = 30.0
@@ -69,6 +72,27 @@ def get_bus():
                 LOG.warning(f"media peer: no messagebus: {e}")
                 return None
         return _bus
+
+
+def ask(bus, message: Message, reply_type: str, timeout: float) -> Optional[Message]:
+    """The answer to this message and to no other. Two searches at once have the same reply type, and the first answer
+    is not both's: each question has an id in its context, which the answer brings back. One without an id is taken -
+    from a lender whose answers don't keep the context."""
+    message.context[ASKED] = mine = uuid.uuid4().hex
+    done, got = threading.Event(), []
+
+    def answered(reply):
+        if (reply.context or {}).get(ASKED, mine) == mine and not got:
+            got.append(reply)
+            done.set()
+
+    bus.on(reply_type, answered)
+    try:
+        bus.emit(message)
+        done.wait(timeout)
+    finally:
+        bus.remove(reply_type, answered)
+    return got[0] if got else None
 
 
 class PeerMediaProvider(MediaProvider):
@@ -146,8 +170,7 @@ class PeerMediaProvider(MediaProvider):
             data["region"] = region
         context = {"session": {"session_id": session_id}} if session_id else {}
         try:
-            reply = bus.wait_for_response(Message(f"{NS}.search", data, context), f"{NS}.search.response",
-                                          self.timeout)
+            reply = ask(bus, Message(f"{NS}.search", data, context), f"{NS}.search.response", self.timeout)
         except Exception as e:  # noqa: BLE001
             LOG.debug(f"media peer: {e}")
             reply = None
