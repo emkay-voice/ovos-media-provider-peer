@@ -29,9 +29,7 @@ own bus, and borrows nothing. This setting makes it ask that lender all the
 same, so its satellites find the music it lends (as
 [Emkay Home](https://github.com/emkay-voice/emkay-home) does):
 
-```json
-"media_providers": {"peer": {"here": true}}
-```
+[`here`](#without-the-control-panel) set to `true`.
 
 ## On the house's speakers
 
@@ -60,6 +58,31 @@ part 3.
 
 Made for [Emkay](https://github.com/emkay-voice/emkay), meant for any
 OpenVoiceOS with peers.
+
+## Without the control panel
+
+The settings are in `~/.config/mycroft/mycroft.conf`, under `media_providers` → `peer`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `here` | `false` | Ask the lender on this device's own bus: for an OVOS that thinks for others, [above](#in-the-house-itself) |
+| `timeout` | `5.0` | Seconds a search may take |
+| `enabled` | `true` | The provider itself. `false` turns it off |
+
+For example, in the house itself:
+
+```json
+{
+  "media_providers": {
+    "peer": {
+      "here": true
+    }
+  }
+}
+```
+
+If `mycroft.conf` already has a `media_providers` part, put the plugin's part inside it. Restart
+OpenVoiceOS afterwards.
 
 ## Questions and ideas
 
